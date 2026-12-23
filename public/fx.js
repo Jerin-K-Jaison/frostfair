@@ -1,26 +1,98 @@
-// Sounds are synthesised here, so there are no audio files to license
-function wav(notes, len, vol = .35) {
-  const rate = 11025, n = Math.floor(rate*len), total = n*notes.length, b = new Uint8Array(44 + total);
-  const view = new DataView(b.buffer), str = (o, s) => [...s].forEach((ch, i) => b[o+i] = ch.charCodeAt(0));
-  str(0,'RIFF'); view.setUint32(4, 36+total, true); str(8,'WAVEfmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-  view.setUint32(24, rate, true); view.setUint32(28, rate, true); view.setUint16(32, 1, true); view.setUint16(34, 8, true); str(36,'data'); view.setUint32(40, total, true);
-  notes.forEach((f, j) => { for (let i = 0; i < n; i++) b[44+j*n+i] = 128 + 127*vol*Math.sin(2*Math.PI*f*i/rate)*Math.min(1, i/60)*(1 - i/n); });
-  let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i+8192));
-  return 'data:audio/wav;base64,' + btoa(s);
+// Frostfair sound engine: Web Audio API (no external audio library required).
+// Browsers require a user gesture before audio can play; the first interaction unlocks it.
+let audioContext = null;
+let soundEnabled = true;
+let musicEnabled = false;
+let musicTimer = null;
+let musicIndex = 0;
+
+function getFrostAudioContext() {
+  if (!audioContext) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    audioContext = new AudioContextClass();
+  }
+  if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+  return audioContext;
 }
-const make = (notes, len, more) => new Howl({ src: [wav(notes, len)], format: ['wav'], ...more });
-const SFX = { point: make([880,1320], .06), hit: make([180,120], .1), over: make([523,392,262], .16), win: make([523,659,784,1047,1319], .11), flap: make([440], .07, { volume: .4 }) };
-// Jingle Bells (1857, public domain). 0 is a rest
+window.getFrostAudioContext = getFrostAudioContext;
+
+function tone(frequency, duration = 0.1, volume = 0.18, type = 'sine') {
+  const ctx = getFrostAudioContext();
+  if (!ctx || !frequency) return;
+  const oscillator = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const now = ctx.currentTime;
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.001, volume), now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  oscillator.connect(gain);
+  gain.connect(ctx.destination);
+  oscillator.start(now);
+  oscillator.stop(now + duration + 0.02);
+}
+
+const SFX = {
+  point: () => { tone(880, .07, .16); setTimeout(() => tone(1320, .08, .13), 55); },
+  hit: () => { tone(180, .11, .2, 'triangle'); setTimeout(() => tone(120, .1, .15, 'triangle'), 45); },
+  over: () => { [523, 392, 262].forEach((n, i) => setTimeout(() => tone(n, .2, .17), i * 145)); },
+  win: () => { [523, 659, 784, 1047, 1319].forEach((n, i) => setTimeout(() => tone(n, .16, .16), i * 95)); },
+  flap: () => tone(440, .075, .12, 'triangle')
+};
+function sfx(name) {
+  if (soundEnabled && SFX[name]) SFX[name]();
+}
+
+// Jingle Bells melody (public domain), played with a soft synthesized bell tone.
 const E = 659, G = 784, C = 523, D = 587, F = 698;
-const tune = make([E,E,E,0,E,E,E,0,E,G,C,D,E,0,0,0,F,F,F,F,F,E,E,E,E,D,D,E,D,0,G,0], .24, { loop: true, volume: .25 });
-let sound = true;
-const sfx = name => sound && SFX[name].play();
+const melody = [E,E,E,0,E,E,E,0,E,G,C,D,E,0,0,0,F,F,F,F,F,E,E,E,E,D,D,E,D,0,G,0];
+function stopMusic() {
+  musicEnabled = false;
+  if (musicTimer) clearInterval(musicTimer);
+  musicTimer = null;
+}
+function startMusic() {
+  const ctx = getFrostAudioContext();
+  if (!ctx) return;
+  stopMusic();
+  musicEnabled = true;
+  musicIndex = 0;
+  const playNext = () => {
+    if (!musicEnabled) return;
+    const note = melody[musicIndex];
+    if (note) tone(note, .19, .075, 'sine');
+    musicIndex = (musicIndex + 1) % melody.length;
+  };
+  playNext();
+  musicTimer = setInterval(playNext, 240);
+}
+
+addEventListener('pointerdown', getFrostAudioContext, { once: true });
+addEventListener('keydown', getFrostAudioContext, { once: true });
 addEventListener('DOMContentLoaded', () => {
-  const s = document.getElementById('sound'), m = document.getElementById('music');
-  s.onclick = () => { sound = !sound; s.textContent = sound ? 'Sound on' : 'Sound off'; };
-  m.onclick = () => { const on = tune.playing(); on ? tune.stop() : tune.play(); m.textContent = on ? 'Music off' : 'Music on'; };
+  const soundButton = document.getElementById('sound');
+  const musicButton = document.getElementById('music');
+  if (soundButton) soundButton.onclick = () => {
+    soundEnabled = !soundEnabled;
+    soundButton.textContent = soundEnabled ? 'Sound on' : 'Sound off';
+  };
+  if (musicButton) musicButton.onclick = () => {
+    if (musicEnabled) stopMusic(); else startMusic();
+    musicButton.textContent = musicEnabled ? 'Music on' : 'Music off';
+  };
 });
-// Visitor counts: put your GoatCounter code here, e.g. 'frostfair'
+
+// Visitor counts: put your GoatCounter site name here if desired.
 const GOATCOUNTER = '';
-if (GOATCOUNTER) { const t = document.createElement('script'); t.async = true; t.src = 'https://gc.zgo.at/count.js'; t.dataset.goatcounter = `https://${GOATCOUNTER}.goatcounter.com/count`; document.head.append(t); }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if (GOATCOUNTER) {
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = 'https://gc.zgo.at/count.js';
+  script.dataset.goatcounter = `https://${GOATCOUNTER}.goatcounter.com/count`;
+  document.head.append(script);
+}
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}

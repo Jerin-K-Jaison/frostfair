@@ -1,22 +1,21 @@
 {
- "name": "frostfair-arcade",
- "version": "1.0.0",
- "private": true,
- "scripts": {
-  "start": "node server.js",
-  "dev": "node --watch server.js"
- },
- "dependencies": {
-  "express": "^4.21.2",
-  "pg": "^8.13.1",
-  "compression": "^1.7.5",
-  "helmet": "^8.0.0",
-  "express-rate-limit": "^7.5.0",
-  "howler": "^2.2.4",
-  "canvas-confetti": "^1.9.3",
-  "gsap": "^3.12.5"
- },
- "engines": {
-  "node": ">=20"
- }
+  "name": "frostfair-arcade",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "compression": "^1.7.5",
+    "helmet": "^8.0.0",
+    "express-rate-limit": "^7.5.0",
+    "canvas-confetti": "^1.9.3",
+    "gsap": "^3.12.5"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }

@@ -164,7 +164,7 @@ game('grinch','grinch','Bonk the Grinch','30 seconds. Tap the Grinch, spare Sant
 }),
 game('bells','bell','Bell Echo','Watch the bells ring, then repeat the tune.', c => {
   const g = c.el('div','grid'); g.style.gridTemplateColumns = '1fr 1fr';
-  const audio = Howler.ctx; let seq = [], i = 0, busy = true;
+  const audio = window.getFrostAudioContext(); let seq = [], i = 0, busy = true;
   const ring = k => { const o = audio.createOscillator(), v = audio.createGain(); o.frequency.value = [523,659,784,1047][k]; v.gain.setValueAtTime(.2, audio.currentTime); v.gain.exponentialRampToValueAtTime(.001, audio.currentTime+.35); o.connect(v).connect(audio.destination); o.start(); o.stop(audio.currentTime+.35); bells[k].style.filter = 'brightness(1.8)'; c.pop(bells[k]); c.later(300, () => bells[k].style.filter = ''); };
   const next = () => { busy = true; i = 0; seq.push(rnd(4)); seq.forEach((k,j) => c.later(700 + j*500, () => { ring(k); if (j === seq.length-1) busy = false; })); };
   const bells = ['#c8283c','#14553f','#b98512','#2b62a8'].map((col,k) => { const b = c.el('button','bell',g); c.paint(b, 'bell'); b.style.backgroundColor = col; b.onclick = () => { if (busy) return; ring(k); if (k !== seq[i]) return c.over((seq.length-1)*50); if (++i === seq.length) { busy = true; c.score(seq.length*50); c.later(500, next); } }; return b; });

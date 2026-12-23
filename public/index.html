@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#080e1c"><link rel="apple-touch-icon" href="icon-192.png"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GECT Frostfair</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Raleway:wght@600;700;800&family=Bree+Serif&family=Cormorant+Garamond:wght@700&family=Press+Start+2P&family=Mountains+of+Christmas:wght@700&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="shuffle.css"><link rel="stylesheet" href="falling.css"></head><body>
+<div id="intro"><div class="fly"></div><h2>GECT FROSTFAIR</h2><p>Fifteen games, one winter night</p></div>
+<div id="snow" aria-hidden="true"></div>
+<header><a href="#" id="logo" aria-label="Home"><img src="logo.png" alt="ISTE logo"></a><a href="#" class="brand curved-brand" id="brand" aria-label="GECT Frostfair">
+<svg viewBox="0 0 1200 170" role="img" aria-hidden="true" focusable="false">
+<defs><path id="frostfair-arc" d="M-100 145 Q600 -105 1300 145"/></defs>
+<text><textPath href="#frostfair-arc" startOffset="0">GECT FROSTFAIR ✦ GECT FROSTFAIR ✦ GECT FROSTFAIR ✦ GECT FROSTFAIR ✦ <animate attributeName="startOffset" from="0%" to="-25%" dur="22s" repeatCount="indefinite"/></textPath></text>
+</svg></a><div class="tools"><label>Player <input id="name" maxlength="16" placeholder="Your name"></label><button id="sound" type="button">Sound on</button><button id="music" type="button">Music off</button></div></header>
+<main>
+<section id="home"><div id="fall" role="heading" aria-level="1"><h1>Play through the <span>longest nights</span></h1></div><p>Pick a game, set your best, and claim the board.</p><nav id="menu"></nav><h2>Overall podium</h2><p>Top 10 in a game earns points: 10 for first, down to 1.</p><div id="podium"></div><h2>Game champions</h2><ul id="champs"></ul></section>
+<section id="game" hidden><a class="back" href="#">Back to all games</a><div class="cols">
+<div id="side"><h2>Your run</h2><p id="best"></p><p id="chase"></p><div class="meter"><i id="meter"></i></div></div>
+<div id="stage"><div class="bar"><h2 id="title"></h2><b id="score"></b></div><p id="help"></p><div id="play"></div><p id="msg" role="status"></p><div id="end" hidden><button id="again">Play again</button> <a class="back" href="#">Choose another game</a></div><button id="start">Start game</button></div>
+<aside><h2>Leaderboard</h2><ol id="board"></ol></aside></div></section>
+</main><script src="vendor/howler.js"></script><script src="vendor/confetti.js"></script><script src="vendor/gsap.js"></script><script src="fx.js"></script><script src="art.js"></script><script src="games.js"></script><script src="app.js"></script><script src="galaxy.js"></script><script src="fest.js"></script></body></html>

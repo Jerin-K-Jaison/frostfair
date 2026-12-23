@@ -61,12 +61,16 @@ async function init() {
   if (DATABASE_URL) {
     const { Pool } = require('pg');
 
+    const isLocal = /@(localhost|127\.0\.0\.1)[:/]/.test(DATABASE_URL);
+
     pool = new Pool({
       connectionString: DATABASE_URL,
-      ssl: DATABASE_URL.includes('localhost')
-        ? false
-        : { rejectUnauthorized: false },
-      max: 5
+      ssl: isLocal ? false : { rejectUnauthorized: true },
+      // Neon connection strings use channel_binding=require (SCRAM-SHA-256-PLUS)
+      enableChannelBinding: !isLocal,
+      max: 5,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 10000
     });
 
     pool.on('error', error => {

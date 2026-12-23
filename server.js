@@ -6,343 +6,182 @@ const compression = require('compression');
 const rateLimit = require('express-rate-limit');
 
 const app = express();
-
-const GAMES = [
-  'reaction',
-  'colorswitch',
-  'speedclick',
-  'santajump',
-  'lightsout',
-  'snake',
-  'stack',
-  'wordle',
-  'gifts',
-  'flappy',
-  'merge',
-  'memory',
-  'grinch',
-  'bells',
-  'breaker'
-];
-
-const DATABASE_URL = process.env.DATABASE_URL;
-const FILE = path.join(__dirname, 'scores.json');
+const GAMES = ['reaction','colorswitch','speedclick','santajump','lightsout','snake','stack','wordle','gifts','flappy','merge','memory','grinch','bells','breaker','tictactoe','fourrow','hangman','mines','mazepaint','wordbuilder','uno','scorehero','rareguess','hammer'];
 const PUBLIC_DIR = path.join(__dirname, 'public');
-
+const SCORE_FILE = path.join(__dirname, 'scores.json');
+const NAME_FILE = path.join(__dirname, 'names.json');
+let localNames = [];
+const DATABASE_URL = process.env.DATABASE_URL;
 let pool;
-let rows = [];
 let initPromise;
+let localRows = [];
 
 app.set('trust proxy', 1);
-
-// Security and performance middleware
-
-app.use(
-  helmet({
-    contentSecurityPolicy: {
-      directives: {
-        scriptSrc: ["'self'", 'https://gc.zgo.at'],
-        imgSrc: ["'self'", 'data:', 'https://*.goatcounter.com'],
-        mediaSrc: ["'self'", 'data:'],
-        connectSrc: ["'self'", 'data:', 'https://*.goatcounter.com'],
-        workerSrc: ["'self'", 'blob:'],
-        upgradeInsecureRequests: null
-      }
-    }
-  })
-);
-
+app.use(helmet({
+  contentSecurityPolicy: { directives: {
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'", 'https://gc.zgo.at'],
+    styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+    fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
+    imgSrc: ["'self'", 'data:', 'blob:', 'https://*.goatcounter.com'],
+    mediaSrc: ["'self'", 'data:', 'blob:'],
+    connectSrc: ["'self'", 'https://*.goatcounter.com'],
+    workerSrc: ["'self'", 'blob:'],
+    upgradeInsecureRequests: null
+  }}
+}));
 app.use(compression());
 app.use(express.json({ limit: '2kb' }));
 
-// Initialize database only once per server instance
-
-async function init() {
+async function initializeDatabase() {
   if (DATABASE_URL) {
     const { Pool } = require('pg');
-
     pool = new Pool({
       connectionString: DATABASE_URL,
-      ssl: DATABASE_URL.includes('localhost')
-        ? false
-        : { rejectUnauthorized: false },
-      max: 5
+      ssl: DATABASE_URL.includes('localhost') ? false : { rejectUnauthorized: false },
+      max: 5,
+      idleTimeoutMillis: 10000,
+      connectionTimeoutMillis: 10000
     });
-
-    pool.on('error', error => {
-      console.error('Database error:', error.message);
-    });
-
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS scores (
-        game TEXT,
-        key TEXT,
-        name TEXT,
-        score INT,
-        PRIMARY KEY (game, key)
-      )
-    `);
-
-    console.log('PostgreSQL connected');
+    pool.on('error', error => console.error('PostgreSQL pool error:', error.message));
+    await pool.query(`CREATE TABLE IF NOT EXISTS scores (
+      game TEXT NOT NULL,
+      key TEXT NOT NULL,
+      name TEXT NOT NULL,
+      score INTEGER NOT NULL,
+      PRIMARY KEY (game, key)
+    )`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS player_names (
+      key TEXT PRIMARY KEY,
+      name TEXT NOT NULL
+    )`);
+    await pool.query(`INSERT INTO player_names (key, name)
+      SELECT DISTINCT lower(trim(name)), trim(name) FROM scores
+      ON CONFLICT (key) DO NOTHING`);
   } else {
-    if (process.env.VERCEL) {
-      throw new Error(
-        'DATABASE_URL is required for persistent leaderboard storage on Vercel'
-      );
+    if (process.env.VERCEL) throw new Error('DATABASE_URL is required on Vercel for persistent leaderboard storage.');
+    if (fs.existsSync(SCORE_FILE)) localRows = JSON.parse(fs.readFileSync(SCORE_FILE, 'utf8'));
+    if (fs.existsSync(NAME_FILE)) localNames = JSON.parse(fs.readFileSync(NAME_FILE, 'utf8'));
+    for (const row of localRows) {
+      const key = String(row.name || '').trim().toLowerCase();
+      if (key && !localNames.some(entry => entry.key === key)) localNames.push({ key, name: row.name });
     }
-
-    if (fs.existsSync(FILE)) {
-      rows = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    }
+    fs.writeFileSync(NAME_FILE, JSON.stringify(localNames));
   }
 }
-
-function ensureInit() {
-  if (!initPromise) {
-    initPromise = init().catch(error => {
-      initPromise = null;
-      throw error;
-    });
+async function reserveName(name) {
+  await ensureInitialized();
+  const key = name.toLowerCase();
+  if (pool) {
+    await pool.query('INSERT INTO player_names (key, name) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING', [key, name]);
+    const result = await pool.query('SELECT name FROM player_names WHERE key = $1', [key]);
+    return result.rows[0]?.name === name ? { ok: true } : { ok: false };
   }
-
+  const existing = localNames.find(entry => entry.key === key);
+  if (existing) return { ok: existing.name === name };
+  localNames.push({ key, name });
+  fs.writeFileSync(NAME_FILE, JSON.stringify(localNames));
+  return { ok: true };
+}
+function ensureInitialized() {
+  if (!initPromise) initPromise = initializeDatabase().catch(error => { initPromise = null; throw error; });
   return initPromise;
 }
-
-// Get top 10 scores
-
-async function top(game) {
-  await ensureInit();
-
+async function getTop(game) {
+  await ensureInitialized();
   if (pool) {
-    const result = await pool.query(
-      `SELECT name, score
-       FROM scores
-       WHERE game = $1
-       ORDER BY score DESC
-       LIMIT 10`,
-      [game]
-    );
-
+    const result = await pool.query('SELECT name, score FROM scores WHERE game = $1 ORDER BY score DESC, name ASC LIMIT 10', [game]);
     return result.rows;
   }
-
-  return rows
-    .filter(r => r.game === game)
+  return localRows.filter(row => row.game === game)
     .sort((a, b) => b.score - a.score)
     .slice(0, 10)
     .map(({ name, score }) => ({ name, score }));
 }
-
-// Save player score
-
-async function save(game, name, score) {
-  await ensureInit();
-
+async function saveScore(game, name, score) {
+  await ensureInitialized();
   const key = name.toLowerCase();
-
   if (pool) {
     await pool.query(
-      `INSERT INTO scores (game, key, name, score)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (game, key)
-       DO UPDATE SET score = GREATEST(scores.score, EXCLUDED.score)`,
+      `INSERT INTO scores (game, key, name, score) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (game, key) DO UPDATE SET
+       score = GREATEST(scores.score, EXCLUDED.score), name = EXCLUDED.name`,
       [game, key, name, score]
     );
-
     return;
   }
-
-  const old = rows.find(
-    r => r.game === game && r.key === key
-  );
-
-  if (old) {
-    old.score = Math.max(old.score, score);
-  } else {
-    rows.push({ game, key, name, score });
-  }
-
-  fs.writeFileSync(FILE, JSON.stringify(rows));
+  const existing = localRows.find(row => row.game === game && row.key === key);
+  if (existing) existing.score = Math.max(existing.score, score);
+  else localRows.push({ game, key, name, score });
+  fs.writeFileSync(SCORE_FILE, JSON.stringify(localRows));
 }
 
-// Homepage
-
-app.get('/', (req, res) => {
-  res.redirect('/index.html');
-});
-
-// Serve static files locally.
-// Vercel serves files in public/ through its CDN.
-
+// Local static hosting. Vercel serves public/ assets directly from its CDN.
+app.get('/', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
 app.use(express.static(PUBLIC_DIR));
 
-// Vendor libraries
-
-for (const [name, file] of [
-  ['howler', 'howler/dist/howler.min.js'],
+// These vendor assets are dependencies, not files inside public/.
+for (const [name, relativeFile] of [
   ['confetti', 'canvas-confetti/dist/confetti.browser.js'],
   ['gsap', 'gsap/dist/gsap.min.js']
 ]) {
-  app.get(`/vendor/${name}.js`, (req, res) => {
-    res.sendFile(
-      path.join(__dirname, 'node_modules', file)
-    );
+  app.get(`/vendor/${name}.js`, (req, res, next) => {
+    res.sendFile(path.join(__dirname, 'node_modules', relativeFile), error => { if (error) next(error); });
   });
 }
 
-// Rate limiting
+app.use('/api/scores', rateLimit({ windowMs: 60000, limit: 600, skip: req => req.method !== 'POST' }));
+const asyncRoute = handler => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 
-app.use(
-  '/api/scores',
-  rateLimit({
-    windowMs: 60000,
-    limit: 600,
-    skip: req => req.method !== 'POST'
-  })
-);
-
-// Overall podium
-
-app.get('/api/podium', async (req, res, next) => {
-  try {
-    const players = {};
-
-    const lists = await Promise.all(GAMES.map(top));
-
-    lists.forEach(list => {
-      list.forEach((r, i) => {
-        const key = r.name.toLowerCase();
-
-        const player = players[key] ||= {
-          name: r.name,
-          points: 0,
-          games: 0
-        };
-
-        player.points += 10 - i;
-        player.games++;
-      });
-    });
-
-    res.json(
-      Object.values(players)
-        .sort(
-          (a, b) =>
-            b.points - a.points ||
-            b.games - a.games
-        )
-        .slice(0, 3)
-    );
-
-  } catch (error) {
-    next(error);
+app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
+app.get('/api/scores/:game', asyncRoute(async (req, res) => {
+  if (!GAMES.includes(req.params.game)) return res.json([]);
+  res.json(await getTop(req.params.game));
+}));
+app.post('/api/names', asyncRoute(async (req, res) => {
+  const name = String(req.body?.name || '').replace(/[<>]/g, '').trim().slice(0, 16);
+  if (!name) return res.status(400).json({ error: 'Enter a name first.' });
+  const result = await reserveName(name);
+  if (!result.ok) return res.status(409).json({ error: 'That name is already taken. Please choose a different name.' });
+  res.json({ ok: true });
+}));
+app.get('/api/champions', asyncRoute(async (req, res) => {
+  const pairs = await Promise.all(GAMES.map(async game => [game, (await getTop(game))[0] || null]));
+  res.json(Object.fromEntries(pairs));
+}));
+app.get('/api/podium', asyncRoute(async (req, res) => {
+  const players = {};
+  const lists = await Promise.all(GAMES.map(getTop));
+  lists.forEach(list => list.forEach((row, index) => {
+    const key = row.name.toLowerCase();
+    const player = players[key] ||= { name: row.name, points: 0, games: 0 };
+    player.points += 10 - index;
+    player.games++;
+  }));
+  res.json(Object.values(players).sort((a, b) => b.points - a.points || b.games - a.games).slice(0, 3));
+}));
+app.post('/api/scores', asyncRoute(async (req, res) => {
+  const { game, score } = req.body || {};
+  const name = String(req.body?.name || '').replace(/[<>]/g, '').trim().slice(0, 16);
+  if (!GAMES.includes(game) || !name || !Number.isInteger(score) || score < 1 || score > 100000) {
+    return res.status(400).json({ error: 'Invalid score' });
   }
-});
-
-// Individual game leaderboard
-
-app.get('/api/scores/:game', async (req, res, next) => {
-  try {
-    const game = req.params.game;
-
-    if (!GAMES.includes(game)) {
-      return res.json([]);
-    }
-
-    res.json(await top(game));
-
-  } catch (error) {
-    next(error);
-  }
-});
-
-// Game champions
-
-app.get('/api/champions', async (req, res, next) => {
-  try {
-    const all = await Promise.all(
-      GAMES.map(async game => [
-        game,
-        (await top(game))[0]
-      ])
-    );
-
-    res.json(Object.fromEntries(all));
-
-  } catch (error) {
-    next(error);
-  }
-});
-
-// Submit score
-
-app.post('/api/scores', async (req, res, next) => {
-  try {
-    const { game, score } = req.body || {};
-
-    const name = String(req.body?.name || '')
-      .replace(/[<>]/g, '')
-      .trim()
-      .slice(0, 16);
-
-    if (
-      !GAMES.includes(game) ||
-      !name ||
-      !Number.isInteger(score) ||
-      score < 1 ||
-      score > 100000
-    ) {
-      return res.status(400).json({
-        error: 'Invalid score'
-      });
-    }
-
-    await save(game, name, score);
-
-    res.json({ ok: true });
-
-  } catch (error) {
-    next(error);
-  }
-});
-
-// Health check
-
-app.get('/healthz', (req, res) => {
-  res.json({ status: 'ok' });
-});
-
-// Error handler
+  const reserved = await reserveName(name);
+  if (!reserved.ok) return res.status(409).json({ error: 'That name is already taken. Please choose a different name.' });
+  await saveScore(game, name, score);
+  res.json({ ok: true });
+}));
 
 app.use((error, req, res, next) => {
   console.error(error);
-
-  if (res.headersSent) {
-    return next(error);
-  }
-
-  res.status(500).json({
-    error: 'Internal server error'
-  });
+  if (res.headersSent) return next(error);
+  res.status(500).json({ error: 'Internal server error' });
 });
 
-// Local development server
-
+// Vercel detects and invokes the exported Express app. Local development uses listen().
 if (require.main === module) {
-  const PORT = process.env.PORT || 3000;
-
-  ensureInit()
-    .then(() => {
-      app.listen(PORT, () => {
-        console.log(`Frostfair running at http://localhost:${PORT}`);
-      });
-    })
-    .catch(error => {
-      console.error(error);
-      process.exit(1);
-    });
+  const port = process.env.PORT || 3000;
+  ensureInitialized().then(() => app.listen(port, () => console.log(`Frostfair running at http://localhost:${port}`)))
+    .catch(error => { console.error(error); process.exit(1); });
 }
-
-// Export Express application for Vercel
-
 module.exports = app;

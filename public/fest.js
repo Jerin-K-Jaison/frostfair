@@ -8,7 +8,7 @@
   // Ask for the player's name once per visit
   const input = document.getElementById('name'), intro = document.getElementById('intro');
   const ask = document.createElement('dialog'); ask.id = 'ask';
-  ask.innerHTML = '<h2>Welcome to GECT Frostfair</h2><p>Enter your name so your scores reach the leaderboard.</p><form method="dialog"><input maxlength="16" required pattern=".*[^ &lt;&gt;].*" placeholder="Your name" aria-label="Your name"><button>Start playing</button></form>';
+  ask.innerHTML = '<h2>Welcome to GECT Arcade</h2><p>Enter your name so your scores reach the leaderboard.</p><form method="dialog"><input maxlength="16" required pattern=".*[^ &lt;&gt;].*" placeholder="Your name" aria-label="Your name"><button>Start playing</button></form>';
   document.body.append(ask);
   const field = ask.querySelector('input');
   ask.addEventListener('cancel', e => e.preventDefault());

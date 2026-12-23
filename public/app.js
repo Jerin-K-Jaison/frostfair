@@ -1,7 +1,49 @@
 const $ = id => document.getElementById(id);
 let current, cleanup = [];
 $('name').value = localStorage.getItem('name') || '';
-$('name').onchange = e => localStorage.setItem('name', e.target.value);
+// Size the name field to its actual text so the complete greeting stays centred as one unit.
+function fitPlayerNameField() {
+  const input = $('name');
+  if (!input) return;
+  const style = getComputedStyle(input);
+  const canvas = fitPlayerNameField.canvas || (fitPlayerNameField.canvas = document.createElement('canvas'));
+  const context = canvas.getContext('2d');
+  context.font = style.font;
+  const text = input.value || input.placeholder || 'your name';
+  const measured = Math.ceil(context.measureText(text).width + 3);
+  const max = Math.max(36, window.innerWidth - 145);
+  input.style.width = `${Math.min(measured, max)}px`;
+}
+fitPlayerNameField();
+$('name').addEventListener('input', fitPlayerNameField);
+window.addEventListener('resize', fitPlayerNameField);
+let nameIsValid = false;
+async function claimPlayerName(showPrompt = true) {
+  const name = $('name').value.trim();
+  if (!name) { nameIsValid = false; return false; }
+  try {
+    const response = await fetch('/api/names', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+    const data = await response.json();
+    if (!response.ok) {
+      nameIsValid = false;
+      if (showPrompt) {
+        alert(data.error || 'That name is unavailable. Please choose another.');
+        $('name').focus(); $('name').select();
+      }
+      return false;
+    }
+    nameIsValid = true;
+    localStorage.setItem('name', name);
+    $('name').setAttribute('aria-invalid', 'false');
+    return true;
+  } catch {
+    nameIsValid = false;
+    if (showPrompt) alert('Could not verify your name right now. Please try again.');
+    return false;
+  }
+}
+$('name').addEventListener('blur', () => claimPlayerName(true));
+$('name').addEventListener('change', () => { nameIsValid = false; });
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 for (let i = 0; i < (still ? 0 : 20); i++) {
   const f = document.createElement('span'), z = 2 + Math.random()*5;
@@ -182,11 +224,13 @@ function start() {
       if (!name) { $('msg').textContent += 'Add your name before the next round to join the board.'; return; }
       if (n < 1) return;
       try {
+        if (!(await claimPlayerName(true))) { $('msg').textContent += 'Choose an available player name to save your score.'; return; }
+        const top = (await fetch('/api/scores/' + g.id).then(r => r.json()))[0]?.score || 0;
         const r = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: g.id, name, score: n }) });
         if (!r.ok) throw 0;
         $('msg').textContent += 'Score saved!'; await boards();
         const first = $('board').querySelector('li')?.textContent;
-        if (first === `1. ${name}${n}` && !still) { confetti({ particleCount: 180, spread: 90, origin: { y: .65 } }); sfx('win'); }
+        if (n > top && first === `1. ${name}${n}` && !still) { confetti({ particleCount: 180, spread: 90, origin: { y: .65 } }); sfx('win'); }
       } catch { $('msg').textContent += 'Score could not be saved.'; }
     }
   };

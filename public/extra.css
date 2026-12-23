@@ -1,0 +1,52 @@
+#play .grid button{animation:pop .35s backwards}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+.pitch,.tower{position:relative;overflow:hidden;border-radius:18px;margin:auto}
+.pitch{height:340px;background:linear-gradient(#0b1b3a 55%,#1f8a5b 55%)}
+.net{position:absolute;inset:30px 20px 140px;border:6px solid #fff;border-bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:repeating-linear-gradient(45deg,#fff2 0 1px,transparent 1px 12px)}
+.net button{background:none;border:1px dashed #fff5;border-radius:0;box-shadow:none}
+.pitch img{position:absolute;pointer-events:none;transition:all .45s cubic-bezier(.2,.7,.3,1)}
+.tile{width:48px;height:54px;padding:0;border-radius:10px;font-size:1.4rem;animation:pop .35s backwards}
+.row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0;min-height:30px}
+.chip{background:#1f8a5b;border-radius:99px;padding:4px 12px;animation:pop .3s}
+.gallows{width:auto;height:min(180px,22svh);display:block;margin:0 auto;fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round}
+.gallows .part{stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .6s}
+.gallows .part.on{stroke-dashoffset:0}
+.gallows.dead .man{animation:swing 1s infinite alternate;transform-origin:130px 30px}
+@keyframes swing{from{rotate:-8deg}to{rotate:8deg}}
+.tower{height:320px;width:200px;background:#14233f}
+.tower i{position:absolute;left:92px;top:40px;bottom:20px;width:16px;background:#fff3}
+.puck{position:absolute;left:75px;bottom:20px;width:50px;height:20px;border-radius:8px;background:#e34b5b}
+.bellx{position:absolute;left:72px;top:0;width:56px}
+.hammer{font-size:5rem;text-align:center;transform-origin:80% 80%}
+.keys.abc{display:grid;grid-template-columns:repeat(7,1fr)}.keys.abc button{width:auto;min-height:40px}
+#game:has(.uno) .cols{display:flex;flex-direction:column}#game:has(.uno) .cols>*{width:100%;max-width:960px;margin:0 auto;box-sizing:border-box}#game:has(.uno) #stage{order:-1}
+#play:has(.uno){max-width:100%}
+.uno{display:grid;grid-template-columns:1fr 2fr 1fr;gap:14px;align-items:center;padding:14px;border-radius:24px;background:radial-gradient(#1f6b4c,#0b2b22)}
+.uno .foe{padding:8px;border-radius:14px;border:2px solid transparent;font-weight:700}.uno .foe.turn{border-color:#ffcb52;box-shadow:0 0 18px #ffcb52}
+.uno .top{grid-column:2}.uno .left{grid-column:1;grid-row:2}.uno .mid{grid-column:2;grid-row:2;min-height:130px}.uno .right{grid-column:3;grid-row:2}.uno .mine{grid-column:1/-1;gap:8px}
+.back-card{display:inline-block;width:20px;height:30px;margin-left:-9px;border:2px solid #fff;border-radius:4px;background:#9e1b32}
+.qcard{padding:18px;border-radius:20px;background:linear-gradient(150deg,#2a1b52,#14553f);border:2px solid #ffcb52;animation:pop .4s}
+.dots{letter-spacing:8px;color:#ffcb52}#play .qcard input{width:100%;max-width:280px;margin:10px}
+/* Round UNO table: opponents and pile sit on the circle, your cards below it */
+.uno{background:none;padding:0;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(150px,auto) minmax(230px,auto) auto;justify-items:center;width:100%}
+.uno::before{content:"";grid-column:1/-1;grid-row:1/3;place-self:stretch;border-radius:50%;background:radial-gradient(#238060,#0b2b22);border:8px solid #a66a3f;box-shadow:0 0 30px #0008 inset}
+.uno>*{z-index:1}.uno .top{grid-row:1;align-self:center}.uno .foe{align-self:center;max-width:90%}
+.uno .mid{align-self:center}.uno .mine{grid-row:3;margin-top:16px}
+@media(max-width:600px){.uno{gap:4px}.uno .foe{font-size:.85rem;padding:4px}.back-card{width:12px;height:20px;margin-left:-7px}}
+/* Logo on each side with its button underneath; player name centred under the title */
+header{grid-template-columns:auto 1fr auto}
+header .side{grid-row:1/3;grid-column:1;display:flex;flex-direction:column;align-items:center;gap:8px}
+header .side.right{grid-column:3}
+header .curved-brand{grid-column:2;grid-row:1}
+header .tools{grid-column:2;grid-row:2;justify-self:center;width:auto}
+#logo2{display:block;width:96px;height:96px;border-radius:50%;background:#fff;overflow:hidden}
+#logo2 img{display:block;width:100%;height:100%;box-sizing:border-box;padding:9%;object-fit:contain}
+:is(.side) button{white-space:nowrap;padding:8px 12px;font-size:.85rem}
+@media(max-width:1000px){#logo2{width:72px;height:72px}}
+@media(max-width:600px){header .side{grid-row:1}header .curved-brand{grid-column:1/-1;grid-row:2}header .side.right{justify-self:end}header .tools{grid-column:1/-1;grid-row:3}}
+/* Champions in two columns: 13 on the left, the rest on the right */
+#champs{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(13,auto);grid-auto-flow:column;column-gap:16px;max-width:920px;padding:0}
+@media(max-width:600px){#champs{grid-template-columns:1fr;grid-template-rows:none;grid-auto-flow:row}}
+/* Keep the tagline clear of the headline animation */
+#home > #fall + p{margin-top:56px}
+@media(max-width:600px){#home > #fall + p{margin-top:40px}}

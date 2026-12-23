@@ -9,7 +9,7 @@
 To try on a phone on the same Wi-Fi, open http://YOUR-PC-IP:3000
 
 ## Checklist before launch
-- Play all 15 games on a laptop and a phone.
+- Play all 25 games on a laptop and a phone.
 - Finish a round with a name: it should appear on the leaderboard.
 - Play again with a lower score: the best score should stay.
 

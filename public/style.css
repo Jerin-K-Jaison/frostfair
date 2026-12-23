@@ -135,15 +135,15 @@ header .curved-brand{display:block;width:min(100%,620px);height:clamp(76px,10vw,
   color: #fff; padding: 10px 14px; transition: border-color .2s, box-shadow .2s, transform .2s;
 }
 .tools input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px #ffcb5226, 0 0 18px #ffcb5230; outline: 0; }
-.tools button {
+:is(.tools,.side) button {
   min-height: 44px; padding: 10px 16px; border: 1px solid #ffcb5280;
   border-radius: 13px; background: linear-gradient(145deg,#254a4a,#102a35 65%,#111c30);
   color: #fff3d2; font: 700 .78rem 'Raleway',sans-serif;
   letter-spacing: .055em; text-transform: uppercase;
   box-shadow: 0 5px 18px #0005, inset 0 1px 0 #ffffff20;
 }
-.tools button:hover { transform: translateY(-2px); border-color: var(--gold); box-shadow: 0 8px 22px #0007, 0 0 15px #ffcb5230; }
-.tools button:active { transform: translateY(0) scale(.97); }
+:is(.tools,.side) button:hover { transform: translateY(-2px); border-color: var(--gold); box-shadow: 0 8px 22px #0007, 0 0 15px #ffcb5230; }
+:is(.tools,.side) button:active { transform: translateY(0) scale(.97); }
 /* A more premium, consistent podium type treatment */
 #home > h2 { font-family: 'Cinzel Decorative', Georgia, serif; font-weight: 900; letter-spacing: .025em; }
 #podium .place strong, #podium .place span, #podium .place b {
@@ -161,7 +161,7 @@ header .curved-brand{display:block;width:min(100%,620px);height:clamp(76px,10vw,
   .tools { width: 100%; }
   .tools label { flex: 1 1 100%; justify-content: center; }
   .tools input { flex: 1; max-width: 230px; }
-  .tools button { flex: 1; }
+  :is(.tools,.side) button { flex: 1; }
   #champs li { font-size: .9rem; }
 }
 @media(prefers-reduced-motion:reduce) { .scroll-reveal { opacity: 1; transform: none; filter: none; transition: none; } }
@@ -257,3 +257,21 @@ header .curved-brand{display:block;width:min(100%,620px);height:clamp(76px,10vw,
 #fall h1{margin:0 auto;max-width:900px;font-family:'Christmas Merryland','Mountains of Christmas',cursive!important;font-size:clamp(2.5rem,7vw,5.2rem);line-height:1.12;font-weight:400;color:#fff4d6;text-shadow:0 3px 0 #6e2b24,0 0 18px #ffcb5277;animation:heroGlow 3s ease-in-out infinite alternate}
 #fall h1 span{color:var(--gold);white-space:nowrap}
 @keyframes heroGlow{to{text-shadow:0 3px 0 #6e2b24,0 0 28px #ffcb52aa}}
+
+/* Player greeting: a single intrinsic-width group, centred on the same axis as the curved arcade title. */
+header{grid-template-columns:minmax(0,1fr) minmax(0,620px) minmax(0,1fr);}
+header>.side:first-child{grid-column:1;grid-row:1;justify-self:start;}
+header>.curved-brand{grid-column:2;grid-row:1;justify-self:center;}
+header>.side.right{grid-column:3;grid-row:1;justify-self:end;}
+header>.tools{grid-column:1/-1;grid-row:2;justify-self:stretch;display:flex;align-items:center;justify-content:center;width:100%;min-width:0;margin:0 auto;text-align:center;}
+header .player-welcome{display:inline-flex;align-items:baseline;justify-content:center;gap:.35em;width:max-content;max-width:calc(100vw - 32px);min-width:0;margin:0 auto;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--snow);font-family:'Bree Serif',Georgia,serif;font-size:1.6rem;line-height:1.2;text-align:center;}
+header .player-welcome span{white-space:nowrap;flex:0 0 auto;}
+header .tools input#name{display:inline-block;flex:0 1 auto;width:auto;min-width:1ch;max-width:calc(100vw - 125px);margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:center;outline:0;}
+header .tools input#name::placeholder{color:#b9c5d5;opacity:.9;text-align:center;}
+header .tools input#name:focus{border:0;box-shadow:none;background:transparent;}
+header .tools input#name[aria-invalid="true"]{text-decoration:underline;text-decoration-color:#ed7180;}
+@media(max-width:1000px){header{grid-template-columns:minmax(0,1fr) minmax(0,500px) minmax(0,1fr);}header>.side:first-child{grid-column:1;grid-row:1;}header>.curved-brand{grid-column:2;grid-row:1;width:min(100%,500px);height:86px;}header>.side.right{grid-column:3;grid-row:1;}header>.tools{grid-column:1/-1;grid-row:2;}}
+@media(max-width:600px){header{grid-template-columns:minmax(0,1fr) minmax(0,1fr);row-gap:4px;}header>.side:first-child{grid-column:1;grid-row:1;}header>.side.right{grid-column:2;grid-row:1;}header>.curved-brand{grid-column:1/-1;grid-row:2;width:min(100%,480px);height:76px;}header>.tools{grid-column:1/-1;grid-row:3;}header .player-welcome{font-size:1.5rem;gap:.25em;}}
+@font-face{font-family:'Roguepunk';src:url('fonts/Roguepunk-aY3KR.ttf') format('truetype');font-display:swap}
+#intro h2{font-family:'Roguepunk',sans-serif}
+@media(max-width:560px){header .tools{width:100%;justify-content:center}header .tools label{width:100%;justify-content:center}header .tools input#name{flex:0 1 190px;max-width:230px}}

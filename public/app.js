@@ -213,7 +213,7 @@ function route() {
     idle.onpointermove = e => { const r = idle.getBoundingClientRect(); img.style.translate = `${(e.clientX - r.left - r.width/2)/8}px ${(e.clientY - r.top - r.height/2)/8}px`; };
   }
   $('best').textContent = g ? 'Your best on this device: ' + (localStorage.getItem('best-' + g.id) || 0) : '';
-  if (!still) gsap.from(g ? '#game' : '#home', { opacity: 0, y: 30, duration: .5, clearProps: 'all' });
+  if (!still && window.gsap) gsap.from(g ? '#game' : '#home', { opacity: 0, y: 30, duration: .5, clearProps: 'all' });
   window.goatcounter?.count?.({ path: location.pathname + location.hash });
   // Clear the previous page's scores so they never appear under another game.
   if (g) { $('chase').textContent = 'Loading scores...'; $('board').replaceChildren(line('Loading scores...', '')); }
@@ -285,7 +285,7 @@ function start() {
         if (!r.ok) throw 0;
         $('msg').textContent += 'Score saved!'; await boards();
         const first = $('board').querySelector('li')?.textContent;
-        if (n > top && first === `1. ${name}${n}` && !still) { confetti({ particleCount: 180, spread: 90, origin: { y: .65 } }); sfx('win'); }
+        if (n > top && first === `1. ${name}${n}` && !still && window.confetti) { confetti({ particleCount: 180, spread: 90, origin: { y: .65 } }); sfx('win'); }
       } catch { $('msg').textContent += 'Score could not be saved.'; }
     }
   };

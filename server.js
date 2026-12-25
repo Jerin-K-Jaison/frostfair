@@ -134,16 +134,6 @@ async function saveScore(game, name, score) {
 app.get('/', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
 app.use(express.static(PUBLIC_DIR));
 
-// These vendor assets are dependencies, not files inside public/.
-for (const [name, relativeFile] of [
-  ['confetti', 'canvas-confetti/dist/confetti.browser.js'],
-  ['gsap', 'gsap/dist/gsap.min.js']
-]) {
-  app.get(`/vendor/${name}.js`, (req, res, next) => {
-    res.sendFile(path.join(__dirname, 'node_modules', relativeFile), error => { if (error) next(error); });
-  });
-}
-
 app.use('/api/scores', rateLimit({ windowMs: 60000, limit: 600, skip: req => req.method !== 'POST' }));
 const asyncRoute = handler => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 

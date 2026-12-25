@@ -98,6 +98,19 @@ async function getTop(game) {
     .slice(0, 10)
     .map(({ game, name, score }) => ({ game, name, score }));
 }
+// One query for every game's top 10, instead of one query per game.
+async function getAllTop() {
+  await ensureInitialized();
+  if (!pool) return Promise.all(GAMES.map(game => getTop(game)));
+  const { rows } = await pool.query(
+    `SELECT game, name, score FROM (
+       SELECT game, name, score,
+         ROW_NUMBER() OVER (PARTITION BY game ORDER BY score DESC, name ASC) AS place
+       FROM scores
+     ) ranked WHERE place <= 10 ORDER BY game, place`
+  );
+  return GAMES.map(game => rows.filter(row => row.game === game));
+}
 async function saveScore(game, name, score) {
   await ensureInitialized();
   const key = name.toLowerCase();
@@ -146,12 +159,13 @@ app.post('/api/names', asyncRoute(async (req, res) => {
   res.json({ ok: true });
 }));
 app.get('/api/champions', asyncRoute(async (req, res) => {
-  const pairs = await Promise.all(GAMES.map(async game => [game, (await getTop(game))[0] || null]));
+  const lists = await getAllTop();
+  const pairs = GAMES.map((game, i) => [game, lists[i][0] || null]);
   res.json(Object.fromEntries(pairs));
 }));
 app.get('/api/podium', asyncRoute(async (req, res) => {
   const players = {};
-  const lists = await Promise.all(GAMES.map(getTop));
+  const lists = await getAllTop();
   lists.forEach(list => list.forEach((row, index) => {
     const key = row.name.toLowerCase();
     const player = players[key] ||= { name: row.name, points: 0, games: 0 };

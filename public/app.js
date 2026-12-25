@@ -99,47 +99,16 @@ function refreshScrollReveals() {
   });
 }
 async function boards() {
-  const id = current.id;
-  const request = async endpoint => {
-    const response = await fetch('/api/' + endpoint, { cache: 'no-store' });
-    if (!response.ok) throw new Error(`${endpoint} returned ${response.status}`);
-    return response.json();
-  };
-
-  // Load each leaderboard independently. A failure in one endpoint must not
-  // prevent the podium, champions, or per-game board from rendering.
-  const [rowsResult, champsResult, podiumResult] = await Promise.allSettled([
-    request('scores/' + id),
-    request('champions'),
-    request('podium')
-  ]);
-  if (id !== current.id) return;
-
-  if (podiumResult.status === 'fulfilled') {
-    showPodium(podiumResult.value);
-  } else {
-    showPodium([]);
-    console.error('Overall podium could not load:', podiumResult.reason);
-  }
-
-  if (rowsResult.status === 'fulfilled' && Array.isArray(rowsResult.value)) {
-    const rows = rowsResult.value;
+  try {
+    const id = current.id;
+    const [rows, champs, podium] = await Promise.all(['scores/' + id, 'champions', 'podium'].map(u => fetch('/api/' + u).then(r => r.json())));
+    showPodium(podium);
     $('chase').textContent = rows[0] ? `Score to beat: ${rows[0].score} by ${rows[0].name}` : 'No leader yet. Claim first place.';
+    if (id !== current.id) return;
     $('board').replaceChildren(...(rows.length ? rows.map((r, i) => line(`${i+1}. ${r.name}`, r.score)) : [line('No scores yet. Be the first!', '')]));
-  } else {
-    $('chase').textContent = 'Scores are temporarily unavailable.';
-    $('board').replaceChildren(line('Could not load scores. Please refresh.', ''));
-    console.error('Game leaderboard could not load:', rowsResult.reason);
-  }
-
-  if (champsResult.status === 'fulfilled' && champsResult.value && typeof champsResult.value === 'object') {
-    const champs = champsResult.value;
     $('champs').replaceChildren(...GAMES.map(g => line(`${g.name}: ${champs[g.id]?.name || 'open'}`, champs[g.id]?.score || '')));
-  } else {
-    $('champs').replaceChildren(line('Game champions are temporarily unavailable.', ''));
-    console.error('Game champions could not load:', champsResult.reason);
-  }
-  refreshScrollReveals();
+    refreshScrollReveals();
+  } catch { $('board').replaceChildren(line('Leaderboard unavailable. Refresh to retry.', '')); }
 }
 let shown = '';
 function showPodium(list) {

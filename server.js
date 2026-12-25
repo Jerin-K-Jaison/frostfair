@@ -54,8 +54,10 @@ async function initializeDatabase() {
     )`);
     await pool.query(`CREATE TABLE IF NOT EXISTS player_names (
       key TEXT PRIMARY KEY,
-      name TEXT NOT NULL
+      name TEXT NOT NULL,
+      token TEXT
     )`);
+    await pool.query('ALTER TABLE player_names ADD COLUMN IF NOT EXISTS token TEXT');
     await pool.query(`INSERT INTO player_names (key, name)
       SELECT DISTINCT lower(trim(name)), trim(name) FROM scores
       ON CONFLICT (key) DO NOTHING`);
@@ -70,19 +72,24 @@ async function initializeDatabase() {
     fs.writeFileSync(NAME_FILE, JSON.stringify(localNames));
   }
 }
-async function reserveName(name) {
+// A name belongs to the first browser that uses it (identified by its private token).
+async function reserveName(name, token) {
   await ensureInitialized();
   const key = name.toLowerCase();
   if (pool) {
-    await pool.query('INSERT INTO player_names (key, name) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING', [key, name]);
-    const result = await pool.query('SELECT name FROM player_names WHERE key = $1', [key]);
-    return result.rows[0]?.name === name ? { ok: true } : { ok: false };
+    await pool.query(
+      `INSERT INTO player_names (key, name, token) VALUES ($1, $2, $3)
+       ON CONFLICT (key) DO UPDATE SET token = COALESCE(player_names.token, EXCLUDED.token)`,
+      [key, name, token]
+    );
+    const { rows } = await pool.query('SELECT name, token FROM player_names WHERE key = $1', [key]);
+    return { ok: rows[0]?.name === name && rows[0]?.token === token };
   }
-  const existing = localNames.find(entry => entry.key === key);
-  if (existing) return { ok: existing.name === name };
-  localNames.push({ key, name });
+  let entry = localNames.find(item => item.key === key);
+  if (!entry) localNames.push(entry = { key, name, token });
+  entry.token ||= token;
   fs.writeFileSync(NAME_FILE, JSON.stringify(localNames));
-  return { ok: true };
+  return { ok: entry.name === name && entry.token === token };
 }
 function ensureInitialized() {
   if (!initPromise) initPromise = initializeDatabase().catch(error => { initPromise = null; throw error; });
@@ -134,7 +141,11 @@ async function saveScore(game, name, score) {
 app.get('/', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
 app.use(express.static(PUBLIC_DIR));
 
-app.use('/api/scores', rateLimit({ windowMs: 60000, limit: 600, skip: req => req.method !== 'POST' }));
+// Highest score each game can reasonably produce. Blocks obviously fake submissions.
+const MAX_SCORE = { reaction: 7500, lightsout: 1200, memory: 2000, tictactoe: 500, fourrow: 1200, scorehero: 1250,
+  rareguess: 500, hammer: 2400, speedclick: 2000, grinch: 500, mines: 1540, mazepaint: 11500 };
+const readToken = req => String(req.body?.token || '').slice(0, 64);
+app.use('/api/scores', rateLimit({ windowMs: 60000, limit: 3000, skip: req => req.method !== 'POST' }));
 const asyncRoute = handler => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 
 app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
@@ -144,8 +155,10 @@ app.get('/api/scores/:game', asyncRoute(async (req, res) => {
 }));
 app.post('/api/names', asyncRoute(async (req, res) => {
   const name = String(req.body?.name || '').replace(/[<>]/g, '').trim().slice(0, 16);
+  const token = readToken(req);
   if (!name) return res.status(400).json({ error: 'Enter a name first.' });
-  const result = await reserveName(name);
+  if (token.length < 8) return res.status(400).json({ error: 'Please refresh the page and try again.' });
+  const result = await reserveName(name, token);
   if (!result.ok) return res.status(409).json({ error: 'That name is already taken. Please choose a different name.' });
   res.json({ ok: true });
 }));
@@ -168,10 +181,10 @@ app.get('/api/podium', asyncRoute(async (req, res) => {
 app.post('/api/scores', asyncRoute(async (req, res) => {
   const { game, score } = req.body || {};
   const name = String(req.body?.name || '').replace(/[<>]/g, '').trim().slice(0, 16);
-  if (!GAMES.includes(game) || !name || !Number.isInteger(score) || score < 1 || score > 100000) {
+  if (!GAMES.includes(game) || !name || !Number.isInteger(score) || score < 1 || score > (MAX_SCORE[game] || 100000) || readToken(req).length < 8) {
     return res.status(400).json({ error: 'Invalid score' });
   }
-  const reserved = await reserveName(name);
+  const reserved = await reserveName(name, readToken(req));
   if (!reserved.ok) return res.status(409).json({ error: 'That name is already taken. Please choose a different name.' });
   await saveScore(game, name, score);
   res.json({ ok: true });

@@ -4,20 +4,31 @@ const GAMES = [
 game('reaction','bell','Reaction Rush','Wait for the green signal, then tap as fast as you can. False starts cost points.', c => {
   const box = c.el('button','reaction-pad',c.root,'WAIT FOR GREEN'); box.style.cssText='width:100%;min-height:230px;border-radius:20px;font-size:1.35rem;font-weight:900;letter-spacing:1px;background:linear-gradient(145deg,#17304c,#263d5b);color:white;border:2px solid #ffffff35';
   let phase='wait', started=0, timer=null, rounds=0, total=0, best=9999, falseStarts=0;
-  const next=()=>{ phase='wait'; box.textContent='WAIT FOR GREEN'; box.style.background='linear-gradient(145deg,#17304c,#263d5b)'; clearTimeout(timer); timer=setTimeout(()=>{ if(phase!=='wait')return; phase='go'; started=performance.now(); box.textContent='TAP NOW!'; box.style.background='linear-gradient(145deg,#147a48,#22b86d)'; sfx('point'); },1200+Math.random()*2600); };
+  const next=()=>{ phase='wait'; box.textContent='WAIT FOR GREEN'; box.style.background='linear-gradient(145deg,#17304c,#263d5b)'; clearTimeout(timer); timer=setTimeout(()=>{ if(phase!=='wait'||!box.isConnected)return; phase='go'; started=performance.now(); box.textContent='TAP NOW!'; box.style.background='linear-gradient(145deg,#147a48,#22b86d)'; sfx('point'); },1200+Math.random()*2600); };
   box.onclick=()=>{ if(phase==='wait'){ clearTimeout(timer); falseStarts++; phase='early'; box.textContent='TOO EARLY!'; box.style.background='linear-gradient(145deg,#8c2635,#d64a50)'; c.shake(); c.later(800,next); } else if(phase==='go'){ const ms=Math.round(performance.now()-started); total+=ms; best=Math.min(best,ms); rounds++; c.score(Math.max(0,Math.round(1500-ms)-falseStarts*100)); box.textContent=`${ms} ms — ${rounds}/5`; box.style.background='linear-gradient(145deg,#17304c,#263d5b)'; phase='done'; if(rounds===5)c.over(Math.max(0,Math.round(7500-total)-falseStarts*100)); else c.later(950,next); } };
   box.textContent='Tap to begin'; phase='ready'; box.onclick=()=>{if(phase==='ready'){rounds=0;total=0;falseStarts=0;next();}else if(phase==='wait'){clearTimeout(timer);falseStarts++;phase='early';box.textContent='TOO EARLY!';c.shake();c.later(800,next);}else if(phase==='go'){const ms=Math.round(performance.now()-started);total+=ms;best=Math.min(best,ms);rounds++;c.score(Math.max(0,Math.round(1500-ms)-falseStarts*100));box.textContent=`${ms} ms — ${rounds}/5`;phase='done';if(rounds===5)c.over(Math.max(0,Math.round(7500-total)-falseStarts*100));else c.later(950,next);}};
 }),
-game('colorswitch','bauble','Color Switch','Bounce through the matching festive rings. Tap to hop; pass only through your colour.', c => {
-  const k=c.canvas(); let y=360,v=0,angle=0,ball=0,score=0,gateY=190,passed=false,flash=0; const palette=['#e34b5b','#f4c85b','#54d69a','#64a9ff'];
-  const hop=()=>{v=-6.4;sfx('flap');}; c.on(k.cv,'pointerdown',hop); c.on(window,'keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'){e.preventDefault();hop();}});
-  c.loop(()=>{v=Math.min(v+.28,7);y+=v;angle+=.035;flash=Math.max(0,flash-.04); if(y<gateY+25&&y>gateY-25&&!passed){const sector=Math.floor((((Math.atan2(y-gateY,ball*0+0)+Math.PI/2)+angle)%(Math.PI*2))/(Math.PI/2)); if(sector!==ball)return c.over(score); passed=true;score+=10;c.score(score);c.spark(180,gateY);gateY-=145;ball=rnd(4);} if(y<gateY-35)passed=false; if(gateY<40)gateY=410;
-    k.clear(); for(let i=0;i<4;i++){k.x.beginPath();k.x.arc(180,gateY,65,i*Math.PI/2+angle,(i+1)*Math.PI/2+angle);k.x.lineWidth=13;k.x.strokeStyle=palette[i];k.x.stroke();} k.x.fillStyle=palette[ball];k.x.beginPath();k.x.arc(180,y,10,0,Math.PI*2);k.x.fill();k.text('star',180,35,19); if(y>445||y<5)c.over(score);
+game('colorswitch','bauble','Color Switch','Tap to hop. Pass through each ring only where its colour matches your ball.', c => {
+  const k=c.canvas(), palette=['#e34b5b','#f4c85b','#54d69a','#64a9ff'], TAU=Math.PI*2;
+  let y=360,v=0,angle=0,ball=0,score=0,started=false,gates=[{y:180,done:false}];
+  const hop=()=>{started=true;v=-6.4;sfx('flap');}; c.on(k.cv,'pointerdown',hop); c.on(window,'keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'){e.preventDefault();hop();}});
+  c.loop(()=>{
+    angle=(angle+.022)%TAU; if(started){v=Math.min(v+.28,7);y+=v;}
+    for(const g of gates){
+      if(g.done)continue;
+      if(Math.abs(Math.abs(y-g.y)-65)<11){ const phi=y>g.y?Math.PI/2:-Math.PI/2; if(Math.floor(((phi-angle+2*TAU)%TAU)/(Math.PI/2))!==ball)return c.over(score); }
+      if(y<g.y-77){g.done=true;score+=10;c.score(score);c.spark(180,g.y);ball=(ball+1+rnd(3))%4;}
+    }
+    if(y<200){const d=200-y;y=200;gates.forEach(g=>g.y+=d);}
+    gates=gates.filter(g=>g.y<540); const top=gates.at(-1); if(!top||top.y>60)gates.push({y:(top?top.y:200)-230,done:false});
+    k.clear(); gates.forEach(g=>{for(let i=0;i<4;i++){k.x.beginPath();k.x.arc(180,g.y,65,i*Math.PI/2+angle,(i+1)*Math.PI/2+angle);k.x.lineWidth=13;k.x.strokeStyle=palette[i];k.x.stroke();}});
+    k.x.fillStyle=palette[ball];k.x.beginPath();k.x.arc(180,y,10,0,TAU);k.x.fill(); if(!started)k.text('Tap to hop',180,420,18); if(y>445)c.over(score);
   });
 }),
 game('speedclick','gift','Speed Clicker','Tap the giant gift as many times as possible in 10 seconds. Build a streak!', c => {
   const b=c.el('button','speed-click',c.root,'🎁 TAP!'); b.style.cssText='width:100%;min-height:230px;border-radius:22px;font-size:2.5rem;font-weight:900;background:radial-gradient(circle at 50% 35%,#e34b5b,#8e2038);color:white;border:3px solid #f5d78a;box-shadow:0 10px 0 #581b2b';
   let hits=0,left=10,streak=0,active=true; const info=c.el('p','',c.root,'10.0 seconds · streak x0'); const tick=c.every(100,()=>{left-=.1;info.textContent=`${Math.max(0,left).toFixed(1)} seconds · streak x${streak}`;if(left<=0){active=false;b.disabled=true;b.textContent='TIME UP!';c.over(hits+Math.floor(streak/3)*5);}});
+  b.onkeydown=e=>{if(e.repeat)e.preventDefault();};
   b.onclick=()=>{if(!active)return;hits++;streak++;c.score(hits+Math.floor(streak/3)*5);b.textContent=streak%7===0?'🔥 ON FIRE!':'🎁 '+hits;b.animate([{transform:'scale(.94)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],120);if(streak%5===0)c.spark(180,210);};
 }),
 game('santajump','sleigh','Santa Jump','Keep Santa bouncing across icy platforms. Steer left and right; don’t fall!', c => {
@@ -28,10 +39,11 @@ game('santajump','sleigh','Santa Jump','Keep Santa bouncing across icy platforms
   });
 }),
 game('lightsout','star','Lights Out','Turn every light on the board off. Each tap flips its neighbours too. Solve in as few moves as possible!', c => {
-  const g=c.el('div','grid');g.style.gridTemplateColumns='repeat(5,1fr)';g.style.maxWidth='360px';g.style.margin='auto';let moves=0,board=Array.from({length:25},()=>Math.random()<.55?1:0); const cells=[];
+  const g=c.el('div','grid');g.style.gridTemplateColumns='repeat(5,1fr)';g.style.maxWidth='360px';g.style.margin='auto';let moves=0,board; const cells=[];
   const draw=()=>cells.forEach((b,i)=>{b.textContent=board[i]?'✦':'';b.style.background=board[i]?'linear-gradient(145deg,#f6d77b,#b98122)':'linear-gradient(145deg,#19304b,#0b1729)';b.style.boxShadow=board[i]?'0 0 15px #f6d77b88':'inset 0 0 0 1px #ffffff25';});
   const flip=i=>{const r=i/5|0,col=i%5;[i,r>0?i-5:-1,r<4?i+5:-1,col>0?i-1:-1,col<4?i+1:-1].filter(n=>n>=0).forEach(n=>board[n]^=1);};
-  for(let i=0;i<25;i++){const b=c.el('button','',g);b.style.aspectRatio='1';b.style.padding='0';b.style.borderRadius='10px';b.onclick=()=>{flip(i);moves++;c.score(Math.max(0,1200-moves*20));draw();if(board.every(v=>!v))c.over(Math.max(100,1200-moves*20));};cells.push(b);}draw();const reset=c.el('button','',c.root,'New board');reset.style.marginTop='12px';reset.onclick=()=>{board=Array.from({length:25},()=>Math.random()<.55?1:0);moves=0;c.score(0);draw();};
+  const scramble=()=>{do{board=Array(25).fill(0);for(let i=0;i<25;i++)if(Math.random()<.5)flip(i);}while(board.every(v=>!v));};scramble();
+  for(let i=0;i<25;i++){const b=c.el('button','',g);b.style.aspectRatio='1';b.style.padding='0';b.style.borderRadius='10px';b.onclick=()=>{flip(i);moves++;c.score(Math.max(0,1200-moves*20));draw();if(board.every(v=>!v))c.over(Math.max(100,1200-moves*20));};cells.push(b);}draw();const reset=c.el('button','',c.root,'New board');reset.style.marginTop='12px';reset.onclick=()=>{scramble();moves=0;c.score(0);draw();};
 }),
 game('snake','candy','Candy Snake','Eat candy canes. Use arrow keys or swipe.', c => {
   const k = c.canvas(); let body = [[9,11],[8,11]], prev = body, queue = [], d = [1,0], food = [14,11], n = 0, t = 0;

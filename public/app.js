@@ -1,5 +1,8 @@
 const $ = id => document.getElementById(id);
 let current, cleanup = [];
+// A private key for this browser, so nobody else can post scores under your name.
+let token = localStorage.getItem('token');
+if (!token) { token = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); localStorage.setItem('token', token); }
 $('name').value = localStorage.getItem('name') || '';
 // Size the name field to its actual text so the complete greeting stays centred as one unit.
 function fitPlayerNameField() {
@@ -22,13 +25,14 @@ async function claimPlayerName(showPrompt = true) {
   const name = $('name').value.trim();
   if (!name) { nameIsValid = false; return false; }
   try {
-    const response = await fetch('/api/names', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+    const response = await fetch('/api/names', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, token }) });
     const data = await response.json();
     if (!response.ok) {
       nameIsValid = false;
+      if (response.status === 409) { localStorage.removeItem('name'); $('name').value = ''; fitPlayerNameField(); }
       if (showPrompt) {
         alert(data.error || 'That name is unavailable. Please choose another.');
-        $('name').focus(); $('name').select();
+        $('name').focus();
       }
       return false;
     }
@@ -273,7 +277,7 @@ function start() {
     },
     async over(n) {
       if (done) return; done = true; stop(); sfx('over');
-      if (n > +(localStorage.getItem('best-' + g.id) || 0)) localStorage.setItem('best-' + g.id, n); c.shake(); $('end').hidden = false; $('start').hidden = true; c.pop($('end'));
+      if (n > +(localStorage.getItem('best-' + g.id) || 0)) localStorage.setItem('best-' + g.id, n); $('best').textContent = 'Your best on this device: ' + (localStorage.getItem('best-' + g.id) || 0); c.shake(); $('end').hidden = false; $('start').hidden = true; c.pop($('end'));
       const name = $('name').value.trim();
       $('msg').textContent = `Game over. You scored ${n}. `;
       if (!name) { $('msg').textContent += 'Add your name before the next round to join the board.'; return; }
@@ -281,7 +285,7 @@ function start() {
       try {
         if (!(await claimPlayerName(true))) { $('msg').textContent += 'Choose an available player name to save your score.'; return; }
         const top = (await gameScores(g.id))[0]?.score || 0;
-        const r = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: g.id, name, score: n }) });
+        const r = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: g.id, name, score: n, token }) });
         if (!r.ok) throw 0;
         $('msg').textContent += 'Score saved!'; await boards();
         const first = $('board').querySelector('li')?.textContent;
@@ -309,4 +313,5 @@ mixedGames.forEach((g, i) => {
   card.append(img, h, p); $('menu').append(card);
 });
 addEventListener('hashchange', route); route();
-setInterval(boards, 20000);
+// Skip background tabs to save server and database usage.
+setInterval(() => { if (!document.hidden) boards(); }, 20000);

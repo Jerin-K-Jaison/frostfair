@@ -14,6 +14,7 @@
   ask.addEventListener('cancel', e => e.preventDefault());
   ask.querySelector('form').addEventListener('submit', () => {
     input.value = field.value.trim(); localStorage.setItem('name', input.value); sessionStorage.setItem('named', 1);
+    claimPlayerName(true);
   });
   const open = () => { if (!ask.open && !sessionStorage.getItem('named')) { field.value = input.value; ask.showModal(); } };
   if (intro.classList.contains('gone')) open();

@@ -21,10 +21,10 @@ i.hit,i.near,i.miss{animation:flip .5s backwards}i.hit{background:#1f7a55}i.near
 ol,ul{list-style:none;padding:0}li{display:flex;justify-content:space-between;gap:8px;padding:8px;border-bottom:var(--edge);text-align:left}#board li:first-child{color:var(--gold);font-size:1.15rem}
 #champs{max-width:520px;margin:12px auto}
 #snow span{position:fixed;top:-12px;border-radius:50%;background:#fff;opacity:.55;pointer-events:none;z-index:5;animation:fall linear infinite}
-#intro{position:fixed;inset:0;z-index:10;display:grid;place-content:center;text-align:center;background:var(--night);transition:opacity .7s,visibility .7s}#intro.gone{opacity:0;visibility:hidden}
+#intro{position:fixed;inset:0;z-index:10;display:grid;place-content:center;text-align:center;background:var(--night);overflow:hidden;transition:opacity .7s,visibility .7s}#intro.gone{opacity:0;visibility:hidden}
 #intro h2{font-size:clamp(2.6rem,10vw,5rem);color:var(--gold);animation:rise 1s .5s backwards}#intro p{animation:rise 1s 1s backwards}
-.fly{width:96px;height:96px;margin:auto;animation:fly 2s cubic-bezier(.2,.7,.3,1) backwards}
-@keyframes fall{to{transform:translate(50px,106vh)}}@keyframes rise{from{opacity:0;transform:translateY(24px)}}@keyframes flip{from{transform:rotateX(90deg)}}@keyframes fly{from{transform:translate(-70vw,40px) rotate(-18deg)}}
+.fly{position:absolute;z-index:2;top:23%;left:50%;width:clamp(170px,25vw,280px);height:auto;object-fit:contain;pointer-events:none;filter:drop-shadow(0 8px 12px #0008);animation:sleighArrive 2s cubic-bezier(.2,.7,.3,1) both}
+@keyframes fall{to{transform:translate(50px,106vh)}}@keyframes rise{from{opacity:0;transform:translateY(24px)}}@keyframes flip{from{transform:rotateX(90deg)}}@keyframes sleighArrive{from{transform:translate3d(calc(-50% - 115vw),40px,0) rotate(-18deg)}to{transform:translate3d(-50%,0,0) rotate(0deg)}}
 #podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;max-width:540px;margin:20px auto 44px}
 .place{display:flex;flex-direction:column;overflow-wrap:anywhere}.place strong{font:700 1.4rem 'Cormorant Garamond',serif}.place b{margin-top:8px;border-radius:14px 14px 0 0;display:grid;place-items:center;font:700 2rem 'Cormorant Garamond',serif;color:#201806}
 .p1 b{height:140px;background:linear-gradient(#ffe7a3,#c9962f);box-shadow:0 0 40px #e8c77b66}.p2 b{height:104px;background:linear-gradient(#f4f7fb,#98a6bb)}.p3 b{height:78px;background:linear-gradient(#f0b98a,#a5602f)}
@@ -275,3 +275,8 @@ header .tools input#name[aria-invalid="true"]{text-decoration:underline;text-dec
 @font-face{font-family:'Roguepunk';src:url('fonts/Roguepunk-aY3KR.ttf') format('truetype');font-display:swap}
 #intro h2{font-family:'Roguepunk',sans-serif}
 @media(max-width:560px){header .tools{width:100%;justify-content:center}header .tools label{width:100%;justify-content:center}header .tools input#name{flex:0 1 190px;max-width:230px}}
+
+/* Santa, sleigh and reindeer fly across the GECT ARCADE intro. */
+#intro h2,#intro p{position:relative;z-index:1}
+@media(max-width:600px){.fly{width:clamp(145px,42vw,210px);top:25%}}
+@media(prefers-reduced-motion:reduce){.fly{animation:none;left:50%;top:20%;transform:translateX(-50%);width:clamp(145px,25vw,220px)}}

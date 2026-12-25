@@ -51,7 +51,9 @@ for (let i = 0; i < (still ? 0 : 20); i++) {
   $('snow').append(f);
 }
 const intro = $('intro'), endIntro = () => intro.classList.add('gone');
-intro.onclick = endIntro; setTimeout(endIntro, still || sessionStorage.getItem('seen') ? 0 : 2600); sessionStorage.setItem('seen', 1);
+intro.onclick = endIntro;
+// Show the intro on each fresh page load. Reduced-motion users still see the Santa artwork statically.
+setTimeout(endIntro, 3600);
 function stop() { cleanup.forEach(f => f()); cleanup = []; }
 // Keep the actual playable area fully visible and centred after each game renders.
 function centrePlayableArea() {
@@ -255,4 +257,3 @@ mixedGames.forEach((g, i) => {
 });
 addEventListener('hashchange', route); route();
 setInterval(boards, 20000);
-document.querySelector('.fly').style.background = 'url("' + ART.sleigh.src + '") center/contain no-repeat';

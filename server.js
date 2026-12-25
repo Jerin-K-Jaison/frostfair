@@ -90,13 +90,13 @@ function ensureInitialized() {
 async function getTop(game) {
   await ensureInitialized();
   if (pool) {
-    const result = await pool.query('SELECT name, score FROM scores WHERE game = $1 ORDER BY score DESC, name ASC LIMIT 10', [game]);
+    const result = await pool.query('SELECT game, name, score FROM scores WHERE game = $1 ORDER BY score DESC, name ASC LIMIT 10', [game]);
     return result.rows;
   }
   return localRows.filter(row => row.game === game)
     .sort((a, b) => b.score - a.score)
     .slice(0, 10)
-    .map(({ name, score }) => ({ name, score }));
+    .map(({ game, name, score }) => ({ game, name, score }));
 }
 async function saveScore(game, name, score) {
   await ensureInitialized();

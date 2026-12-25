@@ -98,6 +98,15 @@ function refreshScrollReveals() {
     revealObserver.observe(el);
   });
 }
+async function gameScores(gameId) {
+  const response = await fetch('/api/scores/' + encodeURIComponent(gameId), { cache: 'no-store' });
+  if (!response.ok) throw new Error(`scores/${gameId} returned ${response.status}`);
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw new Error(`Invalid leaderboard response for ${gameId}`);
+  // Only accept rows explicitly tagged for this game. This prevents a stale or
+  // incorrectly routed API response from showing another game's leaderboard.
+  return rows.filter(row => row && row.game === gameId);
+}
 async function boards() {
   const game = GAMES.find(g => g.id === location.hash.slice(1));
   const request = async endpoint => {
@@ -110,7 +119,7 @@ async function boards() {
   // cross-game champions belong exclusively to the home page.
   if (game) {
     try {
-      const rows = await request('scores/' + game.id);
+      const rows = await gameScores(game.id);
       if (location.hash.slice(1) !== game.id) return;
       const scores = Array.isArray(rows) ? rows : [];
       $('chase').textContent = scores[0]
@@ -268,7 +277,7 @@ function start() {
       if (n < 1) return;
       try {
         if (!(await claimPlayerName(true))) { $('msg').textContent += 'Choose an available player name to save your score.'; return; }
-        const top = (await fetch('/api/scores/' + g.id).then(r => r.json()))[0]?.score || 0;
+        const top = (await gameScores(g.id))[0]?.score || 0;
         const r = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: g.id, name, score: n }) });
         if (!r.ok) throw 0;
         $('msg').textContent += 'Score saved!'; await boards();

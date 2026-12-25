@@ -41,7 +41,8 @@ async function initializeDatabase() {
       ssl: DATABASE_URL.includes('localhost') ? false : { rejectUnauthorized: false },
       max: 5,
       idleTimeoutMillis: 10000,
-      connectionTimeoutMillis: 10000
+      connectionTimeoutMillis: 10000,
+      query_timeout: 8000
     });
     pool.on('error', error => console.error('PostgreSQL pool error:', error.message));
     await pool.query(`CREATE TABLE IF NOT EXISTS scores (

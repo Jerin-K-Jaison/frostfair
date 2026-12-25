@@ -99,7 +99,7 @@ function refreshScrollReveals() {
   });
 }
 async function gameScores(gameId) {
-  const response = await fetch('/api/scores/' + encodeURIComponent(gameId), { cache: 'no-store' });
+  const response = await fetch('/api/scores/' + encodeURIComponent(gameId), { cache: 'no-store', signal: AbortSignal.timeout(12000) });
   if (!response.ok) throw new Error(`scores/${gameId} returned ${response.status}`);
   const rows = await response.json();
   if (!Array.isArray(rows)) throw new Error(`Invalid leaderboard response for ${gameId}`);
@@ -110,7 +110,7 @@ async function gameScores(gameId) {
 async function boards() {
   const game = GAMES.find(g => g.id === location.hash.slice(1));
   const request = async endpoint => {
-    const response = await fetch('/api/' + endpoint, { cache: 'no-store' });
+    const response = await fetch('/api/' + endpoint, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
     if (!response.ok) throw new Error(`${endpoint} returned ${response.status}`);
     return response.json();
   };
@@ -215,6 +215,9 @@ function route() {
   $('best').textContent = g ? 'Your best on this device: ' + (localStorage.getItem('best-' + g.id) || 0) : '';
   if (!still) gsap.from(g ? '#game' : '#home', { opacity: 0, y: 30, duration: .5, clearProps: 'all' });
   window.goatcounter?.count?.({ path: location.pathname + location.hash });
+  // Clear the previous page's scores so they never appear under another game.
+  if (g) { $('chase').textContent = 'Loading scores...'; $('board').replaceChildren(line('Loading scores...', '')); }
+  else if (!$('champs').children.length) $('champs').replaceChildren(line('Loading champions...', ''));
   scrollTo(0, 0); boards();
 }
 function start() {
